@@ -1,6 +1,8 @@
 # Tubes-AKA_103022530035_103022500111
 Tugas Besar AKA judul "Fitur urutkan film berdasarkan rating" menggunakan dataset fim Link: kaggle.com/datasets/rounakbanik/the-movies-dataset
-Judul: Analisis Perbandingan Algortitma Merge Sort dan Insertion Sort dalam pengurutan Data Film Berdasarkan Vote Average pada The Movies Dataset
+
+Judul: Analisis Perbandingan Algortitma Merge Sort dan Insertion Sort dalam pengurutan Data Film Berdasarkan Vote Average pada The Movies Dataset.
+
 Nama Anggota:
 1.Muhammad Alif Adhwa - 103022530035
 2.Dhiksa Raja Naraya Hakim - 103022500111
