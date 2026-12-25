@@ -4,9 +4,12 @@ const state = {
   algo: "merge",
   view: "grid",
   seed: 42,
+  selectedGenre: "",
   lastMovies: [],
+  activeModalMovie: null,
   benchmarkRecords: [],
   benchmarkLoaded: false,
+  toastTimer: null,
 };
 
 const GENRE_PALETTES = {
@@ -28,11 +31,29 @@ const GENRE_PALETTES = {
   Western: ["#78350f", "#1c1917"],
 };
 
+const QUICK_GENRES = [
+  "Action",
+  "Comedy",
+  "Drama",
+  "Romance",
+  "Thriller",
+  "Animation",
+  "Horror",
+  "Science Fiction",
+  "Documentary",
+];
+
 const SCENARIOS = [
   "Hampir Terurut (Best Case)",
   "Acak (Average Case)",
   "Terurut Terbalik (Worst Case)",
 ];
+
+const SCENARIO_HINTS = {
+  random: "Urutan film diacak sehingga menggambarkan penggunaan normal sehari-hari.",
+  nearly_sorted: "Daftar sudah rapi, lalu 5 film baru ditambahkan di akhir (skenario terbaik Insertion Sort).",
+  reverse_sorted: "Daftar sengaja dibalik total (skenario terburuk bagi Insertion Sort).",
+};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -61,13 +82,21 @@ function initialsForTitle(title) {
   return String(title || "?").slice(0, 2).toUpperCase();
 }
 
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.remove("hidden");
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+}
+
 function getSortParams() {
   return {
     algorithm: state.algo,
     size: Number(document.getElementById("sizeSelect").value),
     scenario: document.getElementById("scenarioSelect").value,
     ascending: document.getElementById("orderSelect").value === "asc",
-    genre: document.getElementById("genreSelect").value,
+    genre: state.selectedGenre,
     query: document.getElementById("searchInput").value.trim(),
     limit: document.getElementById("limitSelect").value === "all"
       ? "all"
@@ -76,18 +105,49 @@ function getSortParams() {
   };
 }
 
+function syncGenreUI(genre) {
+  state.selectedGenre = genre;
+  document.getElementById("genreSelect").value = genre;
+  document.querySelectorAll("#genreChips .chip").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.genre === genre);
+  });
+}
+
+function syncScenarioUI(scenario) {
+  document.getElementById("scenarioSelect").value = scenario;
+  document.getElementById("scenarioHint").textContent = SCENARIO_HINTS[scenario] || "";
+  document.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.preset === scenario);
+  });
+}
+
 async function fetchMeta() {
   const res = await fetch("/api/meta");
   const data = await res.json();
 
-  const badge = document.getElementById("datasetBadge");
-  badge.textContent = `${fmtNum(data.total_valid)} film valid`;
+  document.getElementById("datasetBadge").textContent = `${fmtNum(data.total_valid)} film siap`;
 
+  // Populate dropdown
   const genreSelect = document.getElementById("genreSelect");
   for (const g of data.genres) {
     const opt = el("option", "", g);
     opt.value = g;
     genreSelect.appendChild(opt);
+  }
+
+  // Populate quick genre chips
+  const chipsBar = document.getElementById("genreChips");
+  const available = new Set(data.genres);
+  for (const g of QUICK_GENRES) {
+    if (!available.has(g)) continue;
+    const chip = el("button", "chip", g);
+    chip.type = "button";
+    chip.dataset.genre = g;
+    chip.addEventListener("click", () => {
+      syncGenreUI(g);
+      runSort();
+    });
+    chipsBar.appendChild(chip);
   }
 
   if (data.chart_url) {
@@ -96,10 +156,12 @@ async function fetchMeta() {
   }
 }
 
-async function runSort() {
+async function runSort(showFeedback = false) {
   const btn = document.getElementById("sortBtn");
+  const grid = document.getElementById("movieGrid");
   btn.disabled = true;
   btn.textContent = "Mengurutkan...";
+  grid.classList.add("loading");
 
   try {
     const res = await fetch("/api/sort", {
@@ -109,28 +171,43 @@ async function runSort() {
     });
     const data = await res.json();
     if (!res.ok || data.error) {
-      alert(data.error || "Gagal mengurutkan film.");
+      showToast(data.error || "Gagal mengurutkan film.");
       return;
     }
 
-    updateMetrics(data);
+    updateSummaryAndMetrics(data);
     state.lastMovies = data.movies || [];
     renderMovies(state.lastMovies, data.total_sorted, data.pool_size, data.ascending);
+    if (showFeedback) {
+      showToast(`Selesai diurutkan dalam ${fmtMs(data.execution_time_ms)}`);
+    }
   } catch (err) {
-    alert(`Terjadi kesalahan koneksi: ${err.message}`);
+    showToast(`Koneksi gagal: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Urutkan Film";
+    btn.textContent = "Urutkan Sekarang";
+    grid.classList.remove("loading");
   }
 }
 
-function updateMetrics(data) {
-  document.getElementById("metricAlgo").textContent = data.algorithm_name || "—";
-  document.getElementById("metricScenario").textContent = data.scenario_label || "—";
+function updateSummaryAndMetrics(data) {
+  const sentence = document.getElementById("summarySentence");
+  sentence.textContent = "";
+
+  const shortAlgo = (data.algorithm_name || "").includes("Insertion")
+    ? "Insertion Sort"
+    : "Merge Sort";
+  const orderText = data.ascending ? "terendah ke tertinggi" : "tertinggi ke terendah";
+
+  sentence.append("Selesai! ");
+  sentence.appendChild(el("strong", "", `${fmtNum(data.total_sorted || 0)} film`));
+  sentence.append(` diurutkan ${orderText} memakai `);
+  sentence.appendChild(el("strong", "", shortAlgo));
+  sentence.append(` (${data.scenario_label || "Acak"}).`);
+
   document.getElementById("metricTime").textContent = fmtMs(data.execution_time_ms || 0);
-  document.getElementById("metricCount").textContent = `${fmtNum(data.total_sorted || 0)} film diurutkan`;
-  document.getElementById("metricComparisons").textContent = fmtNum(data.comparisons || 0);
-  document.getElementById("metricWrites").textContent = fmtNum(data.writes || 0);
+  document.getElementById("metricComparisons").textContent = `${fmtNum(data.comparisons || 0)}×`;
+  document.getElementById("metricWrites").textContent = `${fmtNum(data.writes || 0)}×`;
 }
 
 async function runCompare() {
@@ -146,26 +223,26 @@ async function runCompare() {
     });
     const data = await res.json();
     if (!res.ok || data.error) {
-      alert(data.error || "Tidak ada data untuk dibandingkan.");
+      showToast(data.error || "Tidak ada film untuk dibandingkan.");
       return;
     }
 
     renderCompareBanner(data);
 
-    // Tampilkan daftar film hasil pengurutan Merge (identik dengan Insertion)
     const activeData = state.algo === "insertion" ? data.insertion : data.merge;
-    updateMetrics({
+    updateSummaryAndMetrics({
       algorithm_name: activeData.algorithm_name,
       scenario_label: data.scenario_label,
       execution_time_ms: activeData.execution_time_ms,
       total_sorted: activeData.total_sorted,
       comparisons: activeData.comparisons,
       writes: activeData.writes,
+      ascending: data.ascending,
     });
     state.lastMovies = data.merge.movies || [];
     renderMovies(state.lastMovies, data.actual_size, data.pool_size, data.ascending);
   } catch (err) {
-    alert(`Gagal membandingkan: ${err.message}`);
+    showToast(`Gagal membandingkan: ${err.message}`);
   } finally {
     btn.disabled = false;
     btn.textContent = "Bandingkan Keduanya";
@@ -175,6 +252,7 @@ async function runCompare() {
 function renderCompareBanner(data) {
   const banner = document.getElementById("compareBanner");
   const headline = document.getElementById("compareHeadline");
+  const explain = document.getElementById("compareExplain");
   const bars = document.getElementById("compareBars");
   bars.textContent = "";
 
@@ -182,29 +260,30 @@ function renderCompareBanner(data) {
   const mergeMs = data.merge.execution_time_ms;
   const maxMs = Math.max(insMs, mergeMs, 0.0001);
 
-  const winnerLabel = data.winner === "insertion"
-    ? "Insertion Sort (Iteratif)"
-    : "Merge Sort (Rekursif)";
-  headline.textContent = `${winnerLabel} ${data.speedup}× lebih cepat pada ${data.scenario_label} (n=${fmtNum(data.actual_size)})`;
+  const winnerName = data.winner === "insertion" ? "Insertion Sort" : "Merge Sort";
+  headline.textContent = `${winnerName} menang — ${data.speedup}× lebih cepat!`;
+
+  if (data.scenario === "nearly_sorted" && data.winner === "insertion") {
+    explain.textContent = "Karena datanya sudah hampir rapi, Insertion Sort hanya sedikit menggeser film baru tanpa overhead rekursi.";
+  } else if (data.scenario === "reverse_sorted" && data.winner === "merge") {
+    explain.textContent = "Data terbalik adalah kondisi terburuk Insertion Sort (O(n²)), sedangkan Merge Sort tetap stabil cepat di O(n log n).";
+  } else if (data.winner === "merge") {
+    explain.textContent = "Untuk data acak, strategi divide & conquer Merge Sort melakukan perbandingan jauh lebih sedikit.";
+  } else {
+    explain.textContent = "Pada ukuran dan kondisi sampel ini, Insertion Sort memiliki overhead lebih kecil dibanding rekursi Merge Sort.";
+  }
 
   const items = [
-    {
-      name: "Insertion Sort (Iteratif)",
-      cls: "ins",
-      ms: insMs,
-      comp: data.insertion.comparisons,
-    },
-    {
-      name: "Merge Sort (Rekursif)",
-      cls: "merge",
-      ms: mergeMs,
-      comp: data.merge.comparisons,
-    },
+    { name: "Insertion Sort (Iteratif)", cls: "ins", dot: "dot-insertion", ms: insMs, comp: data.insertion.comparisons },
+    { name: "Merge Sort (Rekursif)", cls: "merge", dot: "dot-merge", ms: mergeMs, comp: data.merge.comparisons },
   ];
 
   for (const item of items) {
     const row = el("div", "cbar-row");
-    row.appendChild(el("div", "", item.name));
+    const lbl = el("div", "cbar-label");
+    lbl.appendChild(el("span", `dot ${item.dot}`));
+    lbl.appendChild(el("span", "", item.name));
+    row.appendChild(lbl);
 
     const track = el("div", "cbar-track");
     const fill = el("div", `cbar-fill ${item.cls}`);
@@ -212,17 +291,18 @@ function renderCompareBanner(data) {
     track.appendChild(fill);
     row.appendChild(track);
 
-    row.appendChild(el("div", "cbar-num", `${fmtMs(item.ms)} · ${fmtNum(item.comp)} banding`));
+    row.appendChild(el("div", "cbar-num", `${fmtMs(item.ms)} · ${fmtNum(item.comp)}× banding`));
     bars.appendChild(row);
   }
 
   banner.classList.remove("hidden");
+  banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function renderMovies(movies, totalSorted, poolSize, ascending) {
   const info = document.getElementById("resultsInfo");
   const dirLabel = ascending ? "terendah → tertinggi" : "tertinggi → terendah";
-  info.textContent = `Menampilkan ${fmtNum(movies.length)} dari ${fmtNum(totalSorted)} film (${dirLabel}) · Pool filter: ${fmtNum(poolSize)} film`;
+  info.textContent = `Menampilkan ${fmtNum(movies.length)} dari ${fmtNum(totalSorted)} film (${dirLabel}) · Klik kartu untuk detail`;
 
   const grid = document.getElementById("movieGrid");
   const tableBody = document.getElementById("movieTableBody");
@@ -230,7 +310,10 @@ function renderMovies(movies, totalSorted, poolSize, ascending) {
   tableBody.textContent = "";
 
   if (!movies.length) {
-    grid.appendChild(el("div", "empty-state", "Tidak ada film yang cocok dengan filter pencarian."));
+    const empty = el("div", "empty-state");
+    empty.appendChild(el("strong", "", "Film tidak ditemukan. "));
+    empty.append("Coba hapus kata kunci pencarian atau pilih 'Semua Genre'.");
+    grid.appendChild(empty);
     return;
   }
 
@@ -238,8 +321,10 @@ function renderMovies(movies, totalSorted, poolSize, ascending) {
     const rank = index + 1;
     const [c1, c2] = paletteForMovie(movie);
 
-    // Card view
+    // Card
     const card = el("article", "movie-card");
+    card.addEventListener("click", () => openMovieModal(movie, rank));
+
     const poster = el("div", "movie-poster");
     poster.style.setProperty("--c1", c1);
     poster.style.setProperty("--c2", c2);
@@ -269,18 +354,54 @@ function renderMovies(movies, totalSorted, poolSize, ascending) {
     card.appendChild(body);
     grid.appendChild(card);
 
-    // Table view
-    const tr = el("tr");
+    // Table row
+    const tr = el("tr", "clickable-row");
+    tr.addEventListener("click", () => openMovieModal(movie, rank));
     tr.appendChild(el("td", "", String(rank)));
     tr.appendChild(el("td", "", movie.title));
-    const ratingTd = el("td", "num accent-gold", `★ ${movie.vote_average.toFixed(1)}`);
-    tr.appendChild(ratingTd);
+    tr.appendChild(el("td", "num accent-gold", `★ ${movie.vote_average.toFixed(1)}`));
     tr.appendChild(el("td", "num", Number(movie.popularity).toFixed(2)));
     tr.appendChild(el("td", "", movie.genres && movie.genres.length ? movie.genres.join(", ") : "-"));
     tableBody.appendChild(tr);
   });
 
   applyViewMode();
+}
+
+function openMovieModal(movie, rank) {
+  state.activeModalMovie = movie;
+  const [c1, c2] = paletteForMovie(movie);
+  const poster = document.getElementById("modalPoster");
+  poster.style.setProperty("--c1", c1);
+  poster.style.setProperty("--c2", c2);
+
+  document.getElementById("modalRank").textContent = `Peringkat #${rank}`;
+  document.getElementById("modalTitle").textContent = movie.title;
+  document.getElementById("modalRating").textContent = `★ ${movie.vote_average.toFixed(1)} / 10`;
+  document.getElementById("modalPopularity").textContent = Number(movie.popularity).toFixed(2);
+  document.getElementById("modalRatingBar").style.width = `${Math.max(4, movie.vote_average * 10)}%`;
+
+  const genresBox = document.getElementById("modalGenres");
+  genresBox.textContent = "";
+  const genres = movie.genres && movie.genres.length ? movie.genres : ["Umum"];
+  for (const g of genres) {
+    genresBox.appendChild(el("span", "genre-chip", g));
+  }
+
+  const similarBtn = document.getElementById("modalFilterGenreBtn");
+  if (movie.genres && movie.genres.length > 0) {
+    similarBtn.classList.remove("hidden");
+    similarBtn.textContent = `Filter genre ${movie.genres[0]}`;
+  } else {
+    similarBtn.classList.add("hidden");
+  }
+
+  document.getElementById("movieModal").classList.remove("hidden");
+}
+
+function closeMovieModal() {
+  document.getElementById("movieModal").classList.add("hidden");
+  state.activeModalMovie = null;
 }
 
 function applyViewMode() {
@@ -305,7 +426,7 @@ async function loadBenchmark() {
     document.getElementById("downloadChartLink").href = data.chart_url;
   }
   renderBenchmarkAll(state.benchmarkRecords);
-  updateAdrEvidence(state.benchmarkRecords);
+  updateSummaryInsights(state.benchmarkRecords);
 }
 
 async function runLiveBenchmark() {
@@ -314,9 +435,9 @@ async function runLiveBenchmark() {
   const repeats = Number(document.getElementById("repeatsSelect").value);
 
   btn.disabled = true;
-  btn.textContent = "Menjalankan...";
+  btn.textContent = "Sedang menguji...";
   status.classList.remove("hidden");
-  status.textContent = `Menjalankan benchmark pada n=100..1000 (3 skenario × ${repeats} pengulangan) dan memperbarui grafik...`;
+  status.textContent = `Menguji n=100..1000 pada 3 skenario (${repeats}× pengulangan)... mohon tunggu beberapa detik.`;
 
   try {
     const res = await fetch("/api/benchmark/run", {
@@ -332,18 +453,19 @@ async function runLiveBenchmark() {
 
     state.benchmarkRecords = data.records || [];
     renderBenchmarkAll(state.benchmarkRecords);
-    updateAdrEvidence(state.benchmarkRecords);
+    updateSummaryInsights(state.benchmarkRecords);
 
     if (data.chart_url) {
       document.getElementById("matplotlibImg").src = data.chart_url;
       document.getElementById("downloadChartLink").href = data.chart_url;
     }
-    status.textContent = `Selesai! Benchmark ${repeats}× pengulangan tersimpan ke hasil_benchmark.csv dan grafik_perbandingan.png diperbarui.`;
+    status.textContent = `Selesai! Grafik interaktif dan PNG (${repeats}× pengulangan) sudah diperbarui.`;
+    showToast("Benchmark live selesai diperbarui");
   } catch (err) {
-    status.textContent = `Kesalahan koneksi: ${err.message}`;
+    status.textContent = `Koneksi gagal: ${err.message}`;
   } finally {
     btn.disabled = false;
-    btn.textContent = "Jalankan Benchmark Live";
+    btn.textContent = "Uji Ulang Benchmark";
   }
 }
 
@@ -356,7 +478,7 @@ function renderBenchmarkAll(records) {
   tablesWrap.textContent = "";
 
   if (!records.length) {
-    timeGrid.appendChild(el("div", "empty-state", "Belum ada data benchmark. Klik 'Jalankan Benchmark Live'."));
+    timeGrid.appendChild(el("div", "empty-state", "Belum ada data benchmark. Klik 'Uji Ulang Benchmark'."));
     return;
   }
 
@@ -373,8 +495,8 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
   card.appendChild(el("h4", "", title));
 
   const W = 380;
-  const H = 225;
-  const pad = { top: 18, right: 16, bottom: 34, left: 56 };
+  const H = 230;
+  const pad = { top: 18, right: 16, bottom: 36, left: 58 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
@@ -386,7 +508,7 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
   for (const r of scRecords) {
     if (r[metricKey] > maxVal) maxVal = r[metricKey];
   }
-  maxVal = maxVal > 0 ? maxVal * 1.12 : 1;
+  maxVal = maxVal > 0 ? maxVal * 1.15 : 1;
 
   const xPos = (n) => pad.left + ((n - 100) / 900) * plotW;
   const yPos = (v) => pad.top + plotH - (v / maxVal) * plotH;
@@ -396,7 +518,6 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.classList.add("chart-svg");
 
-  // Horizontal grid lines + Y labels
   const ticks = 4;
   for (let i = 0; i <= ticks; i++) {
     const val = (maxVal / ticks) * i;
@@ -414,7 +535,7 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
     lbl.setAttribute("x", pad.left - 8);
     lbl.setAttribute("y", y + 4);
     lbl.setAttribute("text-anchor", "end");
-    lbl.setAttribute("fill", "#98a2b3");
+    lbl.setAttribute("fill", "#9aa5b8");
     lbl.setAttribute("font-size", "10");
     lbl.textContent = metricKey === "avg_time_ms"
       ? (maxVal >= 10 ? val.toFixed(1) : val.toFixed(2))
@@ -422,14 +543,12 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
     svg.appendChild(lbl);
   }
 
-  // X axis labels
   for (const n of sizes) {
-    const x = xPos(n);
     const lbl = document.createElementNS(ns, "text");
-    lbl.setAttribute("x", x);
+    lbl.setAttribute("x", xPos(n));
     lbl.setAttribute("y", H - 10);
     lbl.setAttribute("text-anchor", "middle");
-    lbl.setAttribute("fill", "#98a2b3");
+    lbl.setAttribute("fill", "#9aa5b8");
     lbl.setAttribute("font-size", "10");
     lbl.textContent = String(n);
     svg.appendChild(lbl);
@@ -445,7 +564,7 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
     path.setAttribute("d", pathD);
     path.setAttribute("fill", "none");
     path.setAttribute("stroke", color);
-    path.setAttribute("stroke-width", "2.4");
+    path.setAttribute("stroke-width", "2.5");
     if (dashed) path.setAttribute("stroke-dasharray", "6 4");
     svg.appendChild(path);
 
@@ -453,26 +572,30 @@ function buildSvgChartCard(title, scRecords, metricKey, unitLabel) {
       const dot = document.createElementNS(ns, "circle");
       dot.setAttribute("cx", xPos(p.size));
       dot.setAttribute("cy", yPos(p[metricKey]));
-      dot.setAttribute("r", "4");
+      dot.setAttribute("r", "4.5");
       dot.setAttribute("fill", color);
       dot.setAttribute("stroke", "#0b0e14");
-      dot.setAttribute("stroke-width", "1.5");
+      dot.setAttribute("stroke-width", "1.6");
       dot.style.cursor = "pointer";
 
       dot.addEventListener("mouseenter", (evt) => {
+        dot.setAttribute("r", "6.5");
         const valText = metricKey === "avg_time_ms"
           ? fmtMs(p[metricKey])
           : `${fmtNum(p[metricKey])} ${unitLabel}`;
         showTooltip(evt, `${label} · n=${p.size}: ${valText}`);
       });
       dot.addEventListener("mousemove", moveTooltip);
-      dot.addEventListener("mouseleave", hideTooltip);
+      dot.addEventListener("mouseleave", () => {
+        dot.setAttribute("r", "4.5");
+        hideTooltip();
+      });
       svg.appendChild(dot);
     }
   };
 
   drawSeries(mergePts, "#3b82f6", true, "Merge Sort");
-  drawSeries(insPts, "#e5484d", false, "Insertion Sort");
+  drawSeries(insPts, "#f05252", false, "Insertion Sort");
 
   card.appendChild(svg);
   return card;
@@ -486,8 +609,8 @@ function buildScenarioTable(scenario, scRecords) {
   const table = el("table", "data-table");
   const thead = el("thead");
   const headRow = el("tr");
-  ["n", "Insertion Sort (ms)", "Merge Sort (ms)", "Perbandingan Ins", "Perbandingan Merge", "Lebih Cepat"].forEach(
-    (h) => headRow.appendChild(el("th", h.includes("(") || h.includes("Perbandingan") ? "num" : "", h))
+  ["n", "Insertion Sort (ms)", "Merge Sort (ms)", "Banding Ins", "Banding Merge", "Pemenang"].forEach(
+    (h) => headRow.appendChild(el("th", h.includes("(") || h.includes("Banding") ? "num" : "", h))
   );
   thead.appendChild(headRow);
   table.appendChild(thead);
@@ -510,9 +633,7 @@ function buildScenarioTable(scenario, scRecords) {
     tr.appendChild(el("td", `num ${!insWins ? "winner-cell" : ""}`, fmtMs(mer.avg_time_ms)));
     tr.appendChild(el("td", "num", fmtNum(ins.comparisons)));
     tr.appendChild(el("td", "num", fmtNum(mer.comparisons)));
-    tr.appendChild(
-      el("td", "winner-cell", `${insWins ? "Insertion" : "Merge"} (${ratio}×)`)
-    );
+    tr.appendChild(el("td", "winner-cell", `${insWins ? "Insertion" : "Merge"} (${ratio}×)`));
     tbody.appendChild(tr);
   }
 
@@ -522,21 +643,39 @@ function buildScenarioTable(scenario, scRecords) {
   return wrap;
 }
 
-function updateAdrEvidence(records) {
-  const insBest = records.find((r) => r.scenario === SCENARIOS[0] && r.size === 1000 && r.algorithm.includes("Insertion"));
-  const merBest = records.find((r) => r.scenario === SCENARIOS[0] && r.size === 1000 && r.algorithm.includes("Merge"));
-  const insWorst = records.find((r) => r.scenario === SCENARIOS[2] && r.size === 1000 && r.algorithm.includes("Insertion"));
-  const merWorst = records.find((r) => r.scenario === SCENARIOS[2] && r.size === 1000 && r.algorithm.includes("Merge"));
+function updateSummaryInsights(records) {
+  const findPair = (scenario) => ({
+    ins: records.find((r) => r.scenario === scenario && r.size === 1000 && r.algorithm.includes("Insertion")),
+    mer: records.find((r) => r.scenario === scenario && r.size === 1000 && r.algorithm.includes("Merge")),
+  });
 
-  if (insBest && merBest) {
-    const ratio = (merBest.avg_time_ms / Math.max(insBest.avg_time_ms, 0.0001)).toFixed(1);
+  const best = findPair(SCENARIOS[0]);
+  const avg = findPair(SCENARIOS[1]);
+  const worst = findPair(SCENARIOS[2]);
+
+  if (best.ins && best.mer) {
+    const ratio = (best.mer.avg_time_ms / Math.max(best.ins.avg_time_ms, 0.0001)).toFixed(1);
+    document.getElementById("tldrBestWinner").textContent = `Insertion Sort ${ratio}× lebih cepat`;
+    document.getElementById("tldrBestDetail").textContent =
+      `Di n=1.000: ${fmtMs(best.ins.avg_time_ms)} vs ${fmtMs(best.mer.avg_time_ms)} (${fmtNum(best.ins.comparisons)} vs ${fmtNum(best.mer.comparisons)} banding).`;
     document.getElementById("adrInsEvidence").textContent =
-      `Bukti benchmark (n=1000, hampir terurut): Insertion Sort ${fmtMs(insBest.avg_time_ms)} (${fmtNum(insBest.comparisons)} banding) vs Merge Sort ${fmtMs(merBest.avg_time_ms)} (${fmtNum(merBest.comparisons)} banding) — Insertion Sort ~${ratio}× lebih cepat.`;
+      `Bukti uji (n=1.000, hampir rapi): Insertion Sort ${fmtMs(best.ins.avg_time_ms)} vs Merge Sort ${fmtMs(best.mer.avg_time_ms)} — Insertion Sort ${ratio}× lebih cepat.`;
   }
-  if (insWorst && merWorst) {
-    const ratio = (insWorst.avg_time_ms / Math.max(merWorst.avg_time_ms, 0.0001)).toFixed(1);
+
+  if (avg.ins && avg.mer) {
+    const ratio = (avg.ins.avg_time_ms / Math.max(avg.mer.avg_time_ms, 0.0001)).toFixed(1);
+    document.getElementById("tldrAvgWinner").textContent = `Merge Sort ${ratio}× lebih cepat`;
+    document.getElementById("tldrAvgDetail").textContent =
+      `Di n=1.000: ${fmtMs(avg.mer.avg_time_ms)} vs ${fmtMs(avg.ins.avg_time_ms)} (${fmtNum(avg.mer.comparisons)} vs ${fmtNum(avg.ins.comparisons)} banding).`;
+  }
+
+  if (worst.ins && worst.mer) {
+    const ratio = (worst.ins.avg_time_ms / Math.max(worst.mer.avg_time_ms, 0.0001)).toFixed(1);
+    document.getElementById("tldrWorstWinner").textContent = `Merge Sort ${ratio}× lebih cepat`;
+    document.getElementById("tldrWorstDetail").textContent =
+      `Di n=1.000: ${fmtMs(worst.mer.avg_time_ms)} vs ${fmtMs(worst.ins.avg_time_ms)} (${fmtNum(worst.mer.comparisons)} vs ${fmtNum(worst.ins.comparisons)} banding).`;
     document.getElementById("adrMergeEvidence").textContent =
-      `Bukti benchmark (n=1000, terurut terbalik): Merge Sort ${fmtMs(merWorst.avg_time_ms)} (${fmtNum(merWorst.comparisons)} banding) vs Insertion Sort ${fmtMs(insWorst.avg_time_ms)} (${fmtNum(insWorst.comparisons)} banding) — Merge Sort ~${ratio}× lebih cepat.`;
+      `Bukti uji (n=1.000, data terbalik): Merge Sort ${fmtMs(worst.mer.avg_time_ms)} vs Insertion Sort ${fmtMs(worst.ins.avg_time_ms)} — Merge Sort ${ratio}× lebih cepat.`;
   }
 }
 
@@ -550,7 +689,7 @@ function showTooltip(evt, text) {
 function moveTooltip(evt) {
   const tip = document.getElementById("chartTooltip");
   tip.style.left = `${evt.clientX + 12}px`;
-  tip.style.top = `${evt.clientY - 28}px`;
+  tip.style.top = `${evt.clientY - 30}px`;
 }
 
 function hideTooltip() {
@@ -558,7 +697,7 @@ function hideTooltip() {
 }
 
 function setupEvents() {
-  // Tab navigation
+  // Tabs
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.dataset.tab;
@@ -575,16 +714,58 @@ function setupEvents() {
     });
   });
 
-  // Algorithm segmented buttons
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.algo = btn.dataset.algo;
-      document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      runSort();
+  // Dismiss quick guide
+  document.getElementById("dismissGuideBtn").addEventListener("click", () => {
+    document.getElementById("guideBanner").classList.add("hidden");
+  });
+
+  // Algorithm cards
+  document.querySelectorAll(".algo-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      state.algo = card.dataset.algo;
+      document.querySelectorAll(".algo-card").forEach((c) => c.classList.toggle("active", c === card));
+      runSort(true);
     });
   });
 
-  // View mode toggle
+  // All-genre chip
+  const allChip = document.querySelector('#genreChips .chip[data-genre=""]');
+  if (allChip) {
+    allChip.addEventListener("click", () => {
+      syncGenreUI("");
+      runSort();
+    });
+  }
+
+  // Dropdown genre sync
+  document.getElementById("genreSelect").addEventListener("change", (evt) => {
+    syncGenreUI(evt.target.value);
+    runSort();
+  });
+
+  // Quick scenario presets -> langsung jalankan perbandingan agar user langsung "ngeh"!
+  document.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      syncScenarioUI(btn.dataset.preset);
+      runCompare();
+    });
+  });
+
+  // Advanced drawer toggle
+  document.getElementById("toggleAdvancedBtn").addEventListener("click", (evt) => {
+    const drawer = document.getElementById("advancedDrawer");
+    const willOpen = drawer.classList.contains("hidden");
+    drawer.classList.toggle("hidden", !willOpen);
+    evt.currentTarget.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    evt.currentTarget.textContent = willOpen ? "Sembunyikan opsi ▴" : "Opsi lanjutan ▾";
+  });
+
+  document.getElementById("scenarioSelect").addEventListener("change", (evt) => {
+    syncScenarioUI(evt.target.value);
+    runSort();
+  });
+
+  // View toggle
   document.querySelectorAll(".view-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.view = btn.dataset.view;
@@ -593,29 +774,49 @@ function setupEvents() {
     });
   });
 
-  document.getElementById("sortBtn").addEventListener("click", runSort);
+  document.getElementById("sortBtn").addEventListener("click", () => runSort(true));
   document.getElementById("compareBtn").addEventListener("click", runCompare);
   document.getElementById("closeCompareBtn").addEventListener("click", () => {
     document.getElementById("compareBanner").classList.add("hidden");
   });
+
   document.getElementById("shuffleSeedBtn").addEventListener("click", () => {
     state.seed = Math.floor(Math.random() * 100000);
-    runSort();
+    runSort(true);
+    showToast("Sampel film berhasil diacak ulang");
   });
 
-  ["sizeSelect", "scenarioSelect", "orderSelect", "genreSelect", "limitSelect"].forEach((id) => {
-    document.getElementById(id).addEventListener("change", runSort);
+  ["sizeSelect", "orderSelect", "limitSelect"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => runSort());
   });
 
   document.getElementById("searchInput").addEventListener("keydown", (evt) => {
-    if (evt.key === "Enter") runSort();
+    if (evt.key === "Enter") runSort(true);
   });
 
   document.getElementById("runBenchmarkBtn").addEventListener("click", runLiveBenchmark);
+
+  // Modal events
+  document.getElementById("closeModalBtn").addEventListener("click", closeMovieModal);
+  document.getElementById("modalDoneBtn").addEventListener("click", closeMovieModal);
+  document.getElementById("movieModal").addEventListener("click", (evt) => {
+    if (evt.target.id === "movieModal") closeMovieModal();
+  });
+  document.getElementById("modalFilterGenreBtn").addEventListener("click", () => {
+    const movie = state.activeModalMovie;
+    if (movie && movie.genres && movie.genres.length > 0) {
+      syncGenreUI(movie.genres[0]);
+      closeMovieModal();
+      runSort(true);
+    }
+  });
+  document.addEventListener("keydown", (evt) => {
+    if (evt.key === "Escape") closeMovieModal();
+  });
 }
 
 (async function init() {
   setupEvents();
   await fetchMeta();
-  await runSort();
+  await runSort(false);
 })();

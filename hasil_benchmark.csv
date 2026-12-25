@@ -1,37 +1,37 @@
 scenario,size,algorithm,avg_time_ms,min_time_ms,max_time_ms,comparisons,writes
-Hampir Terurut (Best Case),100,Insertion Sort (Iteratif),0.021727,0.021100,0.022900,323,323
-Hampir Terurut (Best Case),100,Merge Sort (Rekursif),0.077280,0.075500,0.084200,333,672
-Acak (Average Case),100,Insertion Sort (Iteratif),0.185907,0.176700,0.224000,2711,2714
-Acak (Average Case),100,Merge Sort (Rekursif),0.093767,0.090200,0.100700,528,672
-Terurut Terbalik (Worst Case),100,Insertion Sort (Iteratif),0.354273,0.329200,0.375900,4888,4928
-Terurut Terbalik (Worst Case),100,Merge Sort (Rekursif),0.089353,0.087500,0.092800,391,672
-Hampir Terurut (Best Case),200,Insertion Sort (Iteratif),0.047227,0.046500,0.047500,635,635
-Hampir Terurut (Best Case),200,Merge Sort (Rekursif),0.195073,0.188400,0.257700,754,1544
-Acak (Average Case),200,Insertion Sort (Iteratif),0.701287,0.666200,0.832300,8977,8979
-Acak (Average Case),200,Merge Sort (Rekursif),0.247720,0.239400,0.279800,1279,1544
-Terurut Terbalik (Worst Case),200,Insertion Sort (Iteratif),1.603033,1.518100,1.706600,19496,19546
-Terurut Terbalik (Worst Case),200,Merge Sort (Rekursif),0.209400,0.204800,0.222300,863,1544
-Hampir Terurut (Best Case),400,Insertion Sort (Iteratif),0.109233,0.107900,0.113600,1348,1348
-Hampir Terurut (Best Case),400,Merge Sort (Rekursif),0.456767,0.431600,0.646300,1695,3488
-Acak (Average Case),400,Insertion Sort (Iteratif),3.313687,3.193100,3.416000,39537,39545
-Acak (Average Case),400,Merge Sort (Rekursif),0.566987,0.547900,0.678000,2947,3488
-Terurut Terbalik (Worst Case),400,Insertion Sort (Iteratif),6.527780,6.389800,6.627600,77897,77950
-Terurut Terbalik (Worst Case),400,Merge Sort (Rekursif),0.470133,0.463100,0.492100,2001,3488
-Hampir Terurut (Best Case),600,Insertion Sort (Iteratif),0.171473,0.168400,0.174200,2079,2079
-Hampir Terurut (Best Case),600,Merge Sort (Rekursif),0.708693,0.693700,0.822400,2688,5576
-Acak (Average Case),600,Insertion Sort (Iteratif),7.450107,7.286400,8.063700,89439,89446
-Acak (Average Case),600,Merge Sort (Rekursif),0.906153,0.877100,0.997800,4787,5576
-Terurut Terbalik (Worst Case),600,Insertion Sort (Iteratif),13.719560,12.881400,15.102900,175633,175694
-Terurut Terbalik (Worst Case),600,Merge Sort (Rekursif),0.740633,0.697100,0.928100,3181,5576
-Hampir Terurut (Best Case),800,Insertion Sort (Iteratif),0.247740,0.239900,0.262300,3039,3039
-Hampir Terurut (Best Case),800,Merge Sort (Rekursif),0.947540,0.918900,1.055400,3763,7776
-Acak (Average Case),800,Insertion Sort (Iteratif),12.371247,11.490500,13.450800,159479,159482
-Acak (Average Case),800,Merge Sort (Rekursif),1.205640,1.180300,1.256000,6691,7776
-Terurut Terbalik (Worst Case),800,Insertion Sort (Iteratif),24.735673,23.787800,25.336800,311871,311939
-Terurut Terbalik (Worst Case),800,Merge Sort (Rekursif),1.017487,0.970100,1.170200,4386,7776
-Hampir Terurut (Best Case),1000,Insertion Sort (Iteratif),0.253893,0.240200,0.282500,2949,2949
-Hampir Terurut (Best Case),1000,Merge Sort (Rekursif),1.220307,1.196800,1.272700,4962,9976
-Acak (Average Case),1000,Insertion Sort (Iteratif),18.714453,17.493500,20.333600,236605,236612
-Acak (Average Case),1000,Merge Sort (Rekursif),1.536907,1.510400,1.605700,8662,9976
-Terurut Terbalik (Worst Case),1000,Insertion Sort (Iteratif),40.005367,38.821000,41.664000,487100,487170
-Terurut Terbalik (Worst Case),1000,Merge Sort (Rekursif),1.327853,1.320500,1.346700,5814,9976
+Hampir Terurut (Best Case),100,Insertion Sort (Iteratif),0.044440,0.041800,0.059800,323,323
+Hampir Terurut (Best Case),100,Merge Sort (Rekursif),0.160776,0.151600,0.208900,333,672
+Acak (Average Case),100,Insertion Sort (Iteratif),0.343816,0.197900,0.512800,2711,2714
+Acak (Average Case),100,Merge Sort (Rekursif),0.196972,0.179400,0.308500,528,672
+Terurut Terbalik (Worst Case),100,Insertion Sort (Iteratif),0.641632,0.368300,0.995300,4888,4928
+Terurut Terbalik (Worst Case),100,Merge Sort (Rekursif),0.169928,0.156500,0.256900,391,672
+Hampir Terurut (Best Case),200,Insertion Sort (Iteratif),0.085556,0.083000,0.121400,635,635
+Hampir Terurut (Best Case),200,Merge Sort (Rekursif),0.355904,0.193200,0.570400,754,1544
+Acak (Average Case),200,Insertion Sort (Iteratif),1.238948,0.676500,1.932200,8977,8979
+Acak (Average Case),200,Merge Sort (Rekursif),0.442224,0.268800,0.765800,1279,1544
+Terurut Terbalik (Worst Case),200,Insertion Sort (Iteratif),2.593388,1.959500,2.985200,19496,19546
+Terurut Terbalik (Worst Case),200,Merge Sort (Rekursif),0.392520,0.312900,1.105600,863,1544
+Hampir Terurut (Best Case),400,Insertion Sort (Iteratif),0.165992,0.099200,0.290100,1348,1348
+Hampir Terurut (Best Case),400,Merge Sort (Rekursif),0.787380,0.660800,1.119300,1695,3488
+Acak (Average Case),400,Insertion Sort (Iteratif),4.460824,2.789000,6.486800,39537,39545
+Acak (Average Case),400,Merge Sort (Rekursif),0.740056,0.470700,1.150800,2947,3488
+Terurut Terbalik (Worst Case),400,Insertion Sort (Iteratif),9.049000,6.834500,10.619600,77897,77950
+Terurut Terbalik (Worst Case),400,Merge Sort (Rekursif),0.687668,0.400500,0.918700,2001,3488
+Hampir Terurut (Best Case),600,Insertion Sort (Iteratif),0.271940,0.251700,0.369100,2079,2079
+Hampir Terurut (Best Case),600,Merge Sort (Rekursif),1.128116,1.031300,1.427200,2688,5576
+Acak (Average Case),600,Insertion Sort (Iteratif),11.511940,10.060100,13.214700,89439,89446
+Acak (Average Case),600,Merge Sort (Rekursif),1.421080,0.846200,1.971000,4787,5576
+Terurut Terbalik (Worst Case),600,Insertion Sort (Iteratif),22.848444,21.204100,25.823100,175633,175694
+Terurut Terbalik (Worst Case),600,Merge Sort (Rekursif),1.327176,1.106200,2.324600,3181,5576
+Hampir Terurut (Best Case),800,Insertion Sort (Iteratif),0.413972,0.380100,0.620200,3039,3039
+Hampir Terurut (Best Case),800,Merge Sort (Rekursif),1.569460,1.339100,1.822700,3763,7776
+Acak (Average Case),800,Insertion Sort (Iteratif),20.635316,19.799000,21.902600,159479,159482
+Acak (Average Case),800,Merge Sort (Rekursif),1.949192,1.257000,2.387200,6691,7776
+Terurut Terbalik (Worst Case),800,Insertion Sort (Iteratif),41.517768,38.240400,56.122200,311871,311939
+Terurut Terbalik (Worst Case),800,Merge Sort (Rekursif),1.848180,1.519100,2.795400,4386,7776
+Hampir Terurut (Best Case),1000,Insertion Sort (Iteratif),0.408600,0.371300,0.502400,2949,2949
+Hampir Terurut (Best Case),1000,Merge Sort (Rekursif),2.018972,1.887700,2.361100,4962,9976
+Acak (Average Case),1000,Insertion Sort (Iteratif),30.408856,27.657000,33.155400,236605,236612
+Acak (Average Case),1000,Merge Sort (Rekursif),2.529468,1.906100,2.970600,8662,9976
+Terurut Terbalik (Worst Case),1000,Insertion Sort (Iteratif),59.944924,49.465700,65.774200,487100,487170
+Terurut Terbalik (Worst Case),1000,Merge Sort (Rekursif),2.072372,1.281200,2.520900,5814,9976
