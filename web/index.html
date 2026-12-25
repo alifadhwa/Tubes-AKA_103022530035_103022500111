@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineRank — Pengurutan Rating Film (Insertion Sort vs Merge Sort)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">C</div>
+        <div>
+          <h1 class="brand-title">CineRank</h1>
+          <p class="brand-subtitle">The Movies Dataset · Tubes AKA</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Menu utama">
+        <button class="tab-btn active" data-tab="catalog" role="tab" aria-selected="true">
+          Katalog &amp; Urutkan
+        </button>
+        <button class="tab-btn" data-tab="benchmark" role="tab" aria-selected="false">
+          Benchmark &amp; Grafik
+        </button>
+        <button class="tab-btn" data-tab="adr" role="tab" aria-selected="false">
+          Mini ADR &amp; Analisis
+        </button>
+      </nav>
+
+      <div class="dataset-pill" id="datasetBadge">Memuat dataset...</div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: KATALOG & PENGURUTAN -->
+    <section id="tab-catalog" class="tab-panel active" role="tabpanel">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow">Aplikasi Streaming Film · Strategy Pattern</span>
+          <h2>Temukan Film dengan Rating Terbaik</h2>
+          <p>
+            Urutkan daftar film berdasarkan <code>vote_average</code> menggunakan implementasi
+            <strong>Insertion Sort (Iteratif)</strong> atau <strong>Merge Sort (Rekursif)</strong>
+            dari nol tanpa fungsi sort bawaan.
+          </p>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-group full-row">
+            <label>Pilih Algoritma (Strategy Pattern)</label>
+            <div class="algo-toggle-row">
+              <div class="segmented" role="group" aria-label="Algoritma pengurutan">
+                <button type="button" class="seg-btn active" data-algo="merge">
+                  <span class="dot dot-merge"></span> Merge Sort (Rekursif)
+                </button>
+                <button type="button" class="seg-btn" data-algo="insertion">
+                  <span class="dot dot-insertion"></span> Insertion Sort (Iteratif)
+                </button>
+              </div>
+              <button type="button" id="compareBtn" class="btn btn-outline">
+                Bandingkan Keduanya
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="sizeSelect">Ukuran Data (n)</label>
+            <select id="sizeSelect">
+              <option value="100">100 film</option>
+              <option value="200">200 film</option>
+              <option value="400" selected>400 film</option>
+              <option value="600">600 film</option>
+              <option value="800">800 film</option>
+              <option value="1000">1000 film</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="scenarioSelect">Kondisi Awal Data</label>
+            <select id="scenarioSelect">
+              <option value="random">Acak (Average Case)</option>
+              <option value="nearly_sorted">Hampir Terurut (Best Case)</option>
+              <option value="reverse_sorted">Terurut Terbalik (Worst Case)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="orderSelect">Arah Pengurutan</label>
+            <select id="orderSelect">
+              <option value="desc" selected>Rating Tertinggi (Descending)</option>
+              <option value="asc">Rating Terendah (Ascending)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="genreSelect">Filter Genre</label>
+            <select id="genreSelect">
+              <option value="">Semua Genre</option>
+            </select>
+          </div>
+
+          <div class="control-group search-group">
+            <label for="searchInput">Cari Judul Film</label>
+            <input id="searchInput" type="search" placeholder="Contoh: Godfather, Story..." />
+          </div>
+
+          <div class="control-group action-group">
+            <label>&nbsp;</label>
+            <div class="action-buttons">
+              <button type="button" id="sortBtn" class="btn btn-primary">Urutkan Film</button>
+              <button type="button" id="shuffleSeedBtn" class="btn btn-ghost" title="Acak ulang sampel film">
+                Acak Sampel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- METRIC CARDS -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="metric-label">Algoritma Aktif</span>
+          <strong class="metric-value" id="metricAlgo">—</strong>
+          <span class="metric-sub" id="metricScenario">Siap dijalankan</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Waktu Eksekusi</span>
+          <strong class="metric-value accent-gold" id="metricTime">—</strong>
+          <span class="metric-sub" id="metricCount">0 film diurutkan</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Jumlah Perbandingan</span>
+          <strong class="metric-value accent-blue" id="metricComparisons">—</strong>
+          <span class="metric-sub">Operasi banding vote_average</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Jumlah Penulisan / Shift</span>
+          <strong class="metric-value accent-red" id="metricWrites">—</strong>
+          <span class="metric-sub">Operasi tulis elemen array</span>
+        </div>
+      </div>
+
+      <!-- SIDE-BY-SIDE COMPARISON BANNER -->
+      <div id="compareBanner" class="compare-banner hidden">
+        <div class="compare-header">
+          <div>
+            <span class="eyebrow">Hasil Perbandingan Langsung (Input Identik)</span>
+            <h3 id="compareHeadline">—</h3>
+          </div>
+          <button type="button" id="closeCompareBtn" class="btn btn-ghost btn-sm">Tutup</button>
+        </div>
+        <div class="compare-bars" id="compareBars"></div>
+      </div>
+
+      <!-- RESULTS TOOLBAR -->
+      <div class="results-toolbar">
+        <div class="results-info" id="resultsInfo">Menampilkan film teratas berdasarkan rating</div>
+        <div class="toolbar-right">
+          <select id="limitSelect" aria-label="Jumlah film ditampilkan">
+            <option value="24" selected>Tampilkan 24</option>
+            <option value="60">Tampilkan 60</option>
+            <option value="120">Tampilkan 120</option>
+            <option value="all">Tampilkan Semua</option>
+          </select>
+          <div class="view-toggle" role="group" aria-label="Mode tampilan">
+            <button type="button" class="view-btn active" data-view="grid">Kartu</button>
+            <button type="button" class="view-btn" data-view="table">Tabel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MOVIE GRID -->
+      <div id="movieGrid" class="movie-grid"></div>
+
+      <!-- MOVIE TABLE -->
+      <div id="movieTableWrap" class="table-wrap hidden">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Judul Film</th>
+              <th>Rating (vote_average)</th>
+              <th>Popularitas</th>
+              <th>Genre</th>
+            </tr>
+          </thead>
+          <tbody id="movieTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: BENCHMARK & GRAFIK -->
+    <section id="tab-benchmark" class="tab-panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Eksperimen Kompleksitas · n = 100 s.d. 1000</span>
+          <h2>Benchmark Waktu Eksekusi &amp; Jumlah Perbandingan</h2>
+          <p>
+            Setiap ukuran data diuji pada 3 skenario: <strong>Hampir Terurut</strong>
+            (<code>n - 5</code> terurut + 5 film baru), <strong>Acak</strong>, dan
+            <strong>Terurut Terbalik</strong>.
+          </p>
+        </div>
+
+        <div class="benchmark-actions">
+          <label class="inline-label" for="repeatsSelect">Pengulangan:</label>
+          <select id="repeatsSelect">
+            <option value="5">5×</option>
+            <option value="10">10×</option>
+            <option value="15" selected>15×</option>
+            <option value="25">25×</option>
+          </select>
+          <button type="button" id="runBenchmarkBtn" class="btn btn-primary">
+            Jalankan Benchmark Live
+          </button>
+        </div>
+      </div>
+
+      <div id="benchmarkStatus" class="status-note hidden"></div>
+
+      <div class="legend-strip">
+        <span class="legend-item"><span class="legend-line ins"></span> Insertion Sort (Iteratif)</span>
+        <span class="legend-item"><span class="legend-line merge"></span> Merge Sort (Rekursif)</span>
+      </div>
+
+      <h3 class="section-subhead">Grafik Interaktif — Waktu Eksekusi Rata-rata (ms)</h3>
+      <div id="timeChartsGrid" class="charts-grid"></div>
+
+      <h3 class="section-subhead">Grafik Interaktif — Jumlah Perbandingan</h3>
+      <div id="compChartsGrid" class="charts-grid"></div>
+
+      <div class="static-chart-card">
+        <div class="static-chart-head">
+          <div>
+            <h3>Output Grafik Matplotlib</h3>
+            <p>Disimpan otomatis ke <code>hasil_graphic/grafik_perbandingan.png</code></p>
+          </div>
+          <a id="downloadChartLink" class="btn btn-outline btn-sm" href="/hasil_graphic/grafik_perbandingan.png" download="grafik_perbandingan.png">
+            Unduh PNG
+          </a>
+        </div>
+        <img id="matplotlibImg" src="/hasil_graphic/grafik_perbandingan.png" alt="Grafik perbandingan Insertion Sort vs Merge Sort" />
+      </div>
+
+      <h3 class="section-subhead">Tabel Detail Hasil Benchmark</h3>
+      <div id="benchmarkTables"></div>
+    </section>
+
+    <!-- TAB 3: MINI ADR & ANALISIS -->
+    <section id="tab-adr" class="tab-panel" role="tabpanel">
+      <div class="adr-card">
+        <div class="adr-meta">
+          <span class="badge badge-accepted">STATUS: ACCEPTED</span>
+          <span class="badge">ADR-001</span>
+          <span class="badge">Strategy Pattern</span>
+        </div>
+        <h2>Mini ADR: Pemilihan Algoritma Pengurutan Rating Film</h2>
+        <p class="lead">
+          Menentukan dalam kondisi apa <strong>Insertion Sort</strong> lebih menguntungkan
+          dibanding <strong>Merge Sort</strong> untuk pengurutan daftar film berdasarkan
+          <code>vote_average</code>.
+        </p>
+
+        <div class="adr-grid">
+          <div class="adr-box">
+            <h3>1. Konteks</h3>
+            <p>
+              Aplikasi streaming menampilkan katalog film dari <em>The Movies Dataset</em>
+              (42.462 film valid). Pengguna dapat mengurutkan film berdasarkan rating dengan dua
+              kebutuhan utama: <strong>pembaruan inkremental</strong> ketika sedikit film baru
+              ditambahkan ke daftar yang sudah terurut, serta <strong>pengurutan ulang penuh</strong>
+              dari data acak atau berskala besar.
+            </p>
+          </div>
+
+          <div class="adr-box">
+            <h3>2. Arsitektur Strategy Pattern</h3>
+            <p>
+              Kedua algoritma diakses melalui kontrak <code>SortStrategy</code> yang sama di dalam
+              context <code>MovieSorter</code>. Kode pemanggil (API &amp; UI) cukup memanggil
+              <code>sort_movies()</code> sehingga algoritma dapat ditukar saat runtime tanpa
+              mengubah logika pemanggil.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap adr-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Aspek</th>
+                <th>Insertion Sort (Iteratif)</th>
+                <th>Merge Sort (Rekursif)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Best Case (Hampir Terurut)</td>
+                <td><strong class="accent-green">O(n)</strong></td>
+                <td>O(n log n)</td>
+              </tr>
+              <tr>
+                <td>Average Case (Acak)</td>
+                <td><strong class="accent-red">O(n²)</strong></td>
+                <td><strong class="accent-green">O(n log n)</strong></td>
+              </tr>
+              <tr>
+                <td>Worst Case (Terurut Terbalik)</td>
+                <td><strong class="accent-red">O(n²)</strong></td>
+                <td><strong class="accent-green">O(n log n)</strong></td>
+              </tr>
+              <tr>
+                <td>Ruang Memori Tambahan</td>
+                <td><strong class="accent-green">O(1) (in-place)</strong></td>
+                <td>O(n) (array bantu)</td>
+              </tr>
+              <tr>
+                <td>Stabilitas</td>
+                <td>Stabil</td>
+                <td>Stabil (<code>&gt;=</code> / <code>&lt;=</code>)</td>
+              </tr>
+              <tr>
+                <td>Overhead Eksekusi</td>
+                <td>Sangat kecil (tanpa rekursi)</td>
+                <td>Ada overhead call stack &amp; salinan array</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="decision-grid">
+          <div class="decision-card decision-ins">
+            <h3>Gunakan Insertion Sort Jika...</h3>
+            <ul>
+              <li>Data <strong>hampir terurut</strong> atau hanya ada sedikit film baru ditambahkan ke daftar terurut (pembaruan inkremental).</li>
+              <li>Ukuran daftar film relatif kecil sehingga overhead rekursi Merge Sort lebih terasa.</li>
+              <li>Lingkungan memiliki keterbatasan memori tambahan (<code>O(1)</code> ruang bantu).</li>
+            </ul>
+            <p class="evidence" id="adrInsEvidence">
+              Berdasarkan benchmark: pada skenario hampir terurut (n=1000), Insertion Sort jauh lebih cepat dibanding Merge Sort.
+            </p>
+          </div>
+
+          <div class="decision-card decision-merge">
+            <h3>Gunakan Merge Sort Jika...</h3>
+            <ul>
+              <li>Mengurutkan ulang <strong>katalog besar dari nol</strong> dengan urutan awal acak.</li>
+              <li>Harus tahan terhadap skenario terburuk (<strong>data terurut terbalik</strong>) dengan jaminan <code>O(n log n)</code>.</li>
+              <li>Membutuhkan performa yang stabil dan terprediksi seiring bertambahnya jumlah film.</li>
+            </ul>
+            <p class="evidence" id="adrMergeEvidence">
+              Berdasarkan benchmark: pada data acak maupun terbalik (n=1000), Merge Sort jauh mengungguli Insertion Sort.
+            </p>
+          </div>
+        </div>
+
+        <div class="adr-footer-box">
+          <h3>Tim Penyusun (README.md)</h3>
+          <p>
+            <strong>Judul:</strong> Analisis Perbandingan Algoritma Merge Sort dan Insertion Sort
+            dalam Pengurutan Data Film Berdasarkan Vote Average pada The Movies Dataset.
+          </p>
+          <p>
+            <strong>Anggota:</strong> 1. Muhammad Alif Adhwa (103022530035) · 2. Dhiksa Raja Naraya Hakim (103022500111)
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      CineRank · Implementasi murni Insertion Sort (iteratif) &amp; Merge Sort (rekursif) tanpa fungsi sort bawaan.
+    </div>
+  </footer>
+
+  <div id="chartTooltip" class="chart-tooltip hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
